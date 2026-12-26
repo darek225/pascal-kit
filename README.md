@@ -17,9 +17,9 @@ Pascal (the GTX 10 series, Tesla P40, and other sm_61 parts) is the last GPU gen
 
 ## The three engines
 
-**llama.cpp with the DP4A port: released.** Kenneth Perry's DP4A kernel series (native DP4A flash attention plus DP4A MMQ matmul with lop3 unpackers), forward-ported to current llama.cpp and verified on hardware. Release: https://github.com/darek225/llama-cpp-dp4a-pascal. The series is being filed upstream in slices; slice 1 (flash attention) is ggml-org/llama.cpp PR #35698, in flight. This is the production engine on the test machine.
+**llama.cpp with the DP4A port: released.** Kenneth Perry's DP4A kernel series (native DP4A flash attention plus DP4A MMQ matmul with lop3 unpackers), forward-ported to current llama.cpp and verified on hardware. Release: https://github.com/darek225/llama-cpp-dp4a-pascal. The series is being filed upstream in slices; slice 1 (flash attention) is ggml-org/llama.cpp PR #35698, in flight. This is the engine in daily use on the test machine.
 
-**Strata: trialed, running dual-stack.** Strata's system design (a built-in MTP draft head, profile-driven expert residency, int8 block-streamed KV) gives it a large deep-context advantage on this hardware. It serves deep-context sessions alongside llama.cpp. Its numbers are in the table below.
+**Strata: trialed, in use alongside llama.cpp.** Strata's system design (a built-in draft head for speculative decoding (MTP, multi-token prediction), profile-driven expert residency, int8 block-streamed KV) gives it a large deep-context advantage on this hardware. It serves deep-context sessions alongside llama.cpp. Its numbers are in the table below.
 
 **Magnitude: native Pascal port in progress.** Magnitude's CUDA path refuses Pascal (its kernel floor is sm_80), so today it runs on this card only through its Vulkan fallback. That fallback number is the baseline the native port has to beat, not a result. The port is underway; when its native path runs a full model end to end, it gets benchmarked on the same suite as the other two.
 
@@ -27,7 +27,7 @@ Pascal (the GTX 10 series, Tesla P40, and other sm_61 parts) is the last GPU gen
 
 All figures measured on the hardware of record. Each row names its engine, model, and configuration. Rows marked PENDING have not been measured yet and are not estimated.
 
-### Smart seat: Qwen4-35B-A3B UD-Q4_K_M
+### The large model: Qwen4-35B-A3B UD-Q4_K_M
 
 | Engine and config | Short decode | Decode at ~128k | Prefill at ~128k | Quality battery | Needle at ~128k |
 |---|---|---|---|---|---|
@@ -35,7 +35,7 @@ All figures measured on the hardware of record. Each row names its engine, model
 | Strata 0.2.40 / engine 0.1.91, same GGUF | 39.3 tok/s | 36.5 tok/s at 128k | 424 to 515 tok/s | 4.67 / 6 | PASS |
 | Magnitude, native Pascal build | PENDING | PENDING | PENDING | PENDING | PENDING |
 
-Notes on the Strata row: Strata is not bit-deterministic at temperature 0 (2 of 3 repeated runs identical in our test), where the llama.cpp build is. The 4.67 quality score came from the single gauntlet run; a five-run follow-up scored [5.0, 5.0, 4.67, 5.0, 5.0], so the gap is one formatting check flipping once, not a stable deficit. Strata's depth curve is nearly flat (short to 128k costs it about 7%); llama.cpp loses about 25% over the same range. That flat curve is the deep-context advantage the dual-stack routing uses.
+Notes on the Strata row: Strata is not bit-deterministic at temperature 0 (2 of 3 repeated runs identical in our test), where the llama.cpp build is. The 4.67 quality score came from a single full run; a five-run follow-up scored [5.0, 5.0, 4.67, 5.0, 5.0], so the gap is one formatting check flipping once, not a stable deficit. Strata's depth curve is nearly flat (short to 128k costs it about 7%); llama.cpp loses about 25% over the same range. That flat curve is the deep-context advantage that makes running both engines worthwhile.
 
 ### What the DP4A port itself bought (llama.cpp, stock vs ported build, same session)
 
@@ -47,7 +47,7 @@ Notes on the Strata row: Strata is not bit-deterministic at temperature 0 (2 of 
 
 Determinism pair on the ported build: identical, hash 960e658b2f8b21f3. Full method and tables: see the DP4A release BENCHMARKS.md.
 
-### Fast seat: Ornith-1.5-9B-MTP Q4_K_M
+### The small model: Ornith-1.5-9B-MTP Q4_K_M
 
 | Engine | Decode512 |
 |---|---|
@@ -72,4 +72,4 @@ The tuning that produced these numbers (driver pin, the GPU overclock ladder and
 
 ## Sources
 
-Every number above comes from a measurement record, not a summary: the DP4A release repo (README.md and BENCHMARKS.md, including the record run #2 entry in its Table 6), the optimization program STATE.md, and PHASE2-LOG.md entries for record run #2 (Dec 23, 2026), the Strata 128k gauntlet, and the Magnitude Vulkan trial (item 5b). Where a figure is a single-run observation rather than a soak mean, the table says so.
+Every number above comes from a measurement record, not a summary: the DP4A release repo (README.md and BENCHMARKS.md, including the record run #2 entry in its Table 6). Where a figure is a single-run observation rather than a sustained-run average, the table says so.
