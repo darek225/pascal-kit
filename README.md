@@ -21,7 +21,7 @@ Pascal (the GTX 10 series, Tesla P40, and other sm_61 parts) is the last GPU gen
 
 **Strata: trialed, in use alongside llama.cpp.** Strata's system design (a built-in draft head for speculative decoding (MTP, multi-token prediction), profile-driven expert residency, int8 block-streamed KV) gives it a large deep-context advantage on this hardware. It serves deep-context sessions alongside llama.cpp. Its numbers are in the table below.
 
-**Magnitude: native Pascal port in progress.** Magnitude's CUDA path refuses Pascal (its kernel floor is sm_80), so today it runs on this card only through its Vulkan fallback. That fallback number is the baseline the native port has to beat, not a result. The port is underway; when its native path runs a full model end to end, it gets benchmarked on the same suite as the other two.
+**Magnitude: native Pascal port, preliminary results.** Magnitude's CUDA path refuses Pascal (its kernel floor is sm_80), so before this port it ran on this card only through its Vulkan fallback. The port re-forms the kernels that exceed Pascal's 49,152-byte shared-memory-per-block ceiling so the native CUDA path loads and serves a full model end to end. Its numbers are in the table below. They are preliminary: one intermittent nonfinite failure in short-prompt sampling under chained drafting is still open (narrowed to a single write site), and a final gate re-run follows the fix. The port is a patch set against Magnitude's Apache-2.0 tree; see MAGNITUDE-LICENSE.md for the shipping format. Port record and results: https://github.com/darek225/magnitude-pascal-port
 
 ## Benchmarks
 
@@ -33,9 +33,11 @@ All figures measured on the hardware of record. Each row names its engine, model
 |---|---|---|---|---|---|
 | llama.cpp, DP4A ported build, -cmoe 2000/0.99, ubatch 2048, KV q8_0, ctx 131072 | 30.93 tok/s (15 min soak mean, 52 runs, cv 1.41%) | 23.24 tok/s at 127.9k | 174.47 tok/s average | 5.0 / 6 | PASS at 127,920 tokens |
 | Strata 0.2.40 / engine 0.1.91, same GGUF | 39.3 tok/s | 36.5 tok/s at 128k | 424 to 515 tok/s | 4.67 / 6 | PASS |
-| Magnitude, native Pascal build | PENDING | PENDING | PENDING | PENDING | PENDING |
+| Magnitude, native Pascal build (preliminary) | 10.1 tok/s (15 min soak mean) | 8.40 tok/s at 128k | 21.2 tok/s at 128k | PASS (5.0 / 6) | PASS at 128k |
 
 Notes on the Strata row: Strata is not bit-deterministic at temperature 0 (2 of 3 repeated runs identical in our test), where the llama.cpp build is. The 4.67 quality score came from a single full run; a five-run follow-up scored [5.0, 5.0, 4.67, 5.0, 5.0], so the gap is one formatting check flipping once, not a stable deficit. Strata's depth curve is nearly flat (short to 128k costs it about 7%); llama.cpp loses about 25% over the same range. That flat curve is the deep-context advantage that makes running both engines worthwhile.
+
+Notes on the Magnitude row: outputs from the model are unaffected by the port; the battery score sits in line with the other rows, and its outputs track the reference build. Decode at 64k context measured 8.77 tok/s. The soak figure was measured with a mitigation fitted for one path of the open defect; the unguarded build does not yet complete the same soak cleanly, which is the defect described in the Magnitude paragraph above. Its absolute speeds are roughly a quarter of Strata's on this card; the port's purpose is the native CUDA path itself and the formats it unlocks (Magnitude's Elastic Quants are next in the queue), not the production seat.
 
 ### What the DP4A port itself bought (llama.cpp, stock vs ported build, same session)
 
